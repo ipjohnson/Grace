@@ -183,6 +183,63 @@ namespace Grace.Tests.Data.Immutable
             Assert.Equal(15, newList[2]);
         }
 
+        [Fact]
+        public void ImmutableLinkedList_Visit_Large_List_Does_Not_StackOverflow()
+        {
+            const int count = 100_000;
+
+            var list = ImmutableLinkedList<int>.Empty;
+
+            for (var i = 0; i < count; i++)
+            {
+                list = list.Add(i);
+            }
+
+            var forward = new List<int>();
+            Exception forwardError = null;
+            var forwardThread = new Thread(() =>
+            {
+                try
+                {
+                    list.Visit(i => forward.Add(i));
+                }
+                catch (Exception ex)
+                {
+                    forwardError = ex;
+                }
+            }, 256 * 1024);
+
+            forwardThread.Start();
+
+            Assert.True(forwardThread.Join(TimeSpan.FromSeconds(30)), "Visit did not complete in time");
+            Assert.Null(forwardError);
+            Assert.Equal(count, forward.Count);
+            Assert.Equal(count - 1, forward[0]);
+            Assert.Equal(0, forward[count - 1]);
+
+            var reversed = new List<int>();
+            Exception reversedError = null;
+            var reversedThread = new Thread(() =>
+            {
+                try
+                {
+                    list.Visit(i => reversed.Add(i), startAtEnd: true);
+                }
+                catch (Exception ex)
+                {
+                    reversedError = ex;
+                }
+            }, 256 * 1024);
+
+            reversedThread.Start();
+
+            Assert.True(reversedThread.Join(TimeSpan.FromSeconds(30)), "Visit(startAtEnd) did not complete in time");
+            Assert.Null(reversedError);
+            Assert.Equal(count, reversed.Count);
+            Assert.Equal(0, reversed[0]);
+            Assert.Equal(count - 1, reversed[count - 1]);
+        }
+
         private ImmutableLinkedList<int> _linkedList;
         private List<int> _finalList;
         private ManualResetEvent _startEvent;

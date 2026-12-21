@@ -224,17 +224,31 @@ namespace Grace.Data.Immutable
 
             if (!startAtEnd)
             {
-                action(Value);
+                var current = this;
+
+                while (current != null && current != Empty)
+                {
+                    action(current.Value);
+
+                    current = current.Next;
+                }
+
+                return;
             }
 
-            if (Next != Empty)
+            var stack = new Stack<T>();
+            var node = this;
+
+            while (node != null && node != Empty)
             {
-                Next.Visit(action, startAtEnd);
+                stack.Push(node.Value);
+
+                node = node.Next;
             }
 
-            if (startAtEnd)
+            while (stack.Count > 0)
             {
-                action(Value);
+                action(stack.Pop());
             }
         }
 
